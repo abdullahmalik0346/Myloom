@@ -417,7 +417,9 @@ async function start(options) {
   // 'screen' (a display or window), 'tab' (this tab) or 'camera'.
   // The camera bubble is independent, so it can sit over a screen or a tab.
   const mode = options.mode === 'tab' || options.mode === 'camera' ? options.mode : 'screen';
-  const showBubble = mode !== 'camera' && options.camBubble !== false;
+  // With a bubble on the page there is nothing to draw here: the capture
+  // already contains it, and painting a second one would show two.
+  const showBubble = mode !== 'camera' && options.camBubble !== false && !options.pageBubble;
   state.bubble = {
     corner: ['tl', 'tr', 'bl', 'br'].includes(options.bubbleCorner) ? options.bubbleCorner : 'bl',
     x: typeof options.bubbleX === 'number' ? options.bubbleX : null,
@@ -516,7 +518,8 @@ async function start(options) {
     shareUrl: created.share_url,
     missing,
     // Lets the page bar show a corner button only when there is a bubble to move.
-    bubble: showBubble && state.camSrc ? state.bubble.corner : null
+    bubble: showBubble && state.camSrc ? state.bubble.corner : null,
+    pageBubble: !!options.pageBubble
   };
 }
 

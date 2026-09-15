@@ -140,6 +140,12 @@
       note.textContent = 'Uploaded ' + (mb < 1 ? Math.round(message.sent / 1024) + ' KB' : mb.toFixed(1) + ' MB') +
         (message.pending ? ' · ' + message.pending + ' queued' : '');
     }
+    // A bubble you can see on the page is dragged directly; the map is only
+    // for the case where the bubble is painted into the picture instead.
+    if (message.type === 'bubblePlace') {
+      bubble.hidden = true;
+      showPad(false);
+    }
     if (message.type === 'bubble') {
       bubble.hidden = false;
       if (typeof message.x === 'number') {

@@ -56,18 +56,19 @@ access** at the bottom of the popup.
   - **Camera bubble (screen + camera)** overlays your webcam in the corner, and
     works with either of the screen modes. There is no separate "screen +
     camera" mode: tick the box on **Screen** or **Tab**.
-- **Move the bubble while you record.** The ✥ button on the recording bar opens
-  a small map of the picture: drag on it and the camera follows in real time, so
-  you can pull it off whatever you are about to show. It tidies itself away a
-  couple of seconds after you let go. The popup has the same map, plus the four
-  corners and S/M/L sizing, and a camera button that drops the bubble out of the
-  recording and brings it back without ending the take.
+- **The bubble is on your screen while you record**, showing your live camera,
+  so you can see your framing and your gestures. Drag it anywhere with the
+  mouse: a screen recording captures whatever is on the screen, so the bubble
+  you drag is the bubble in the video — there is no second one drawn on top.
+  It follows you from tab to tab and stays where you put it, and the camera
+  button on the recording bar drops it out and brings it back mid-take.
 
-  The bubble itself cannot be dragged on the page, and the reason is worth
-  knowing: it is painted into the recorded picture, while a web page can only
-  put things inside the browser window. For a screen recording those are not the
-  same place, so an on-page bubble would sit somewhere else entirely in the
-  video — and you would see two of them. The map avoids that by being a map.
+  **Where it is not:** the bubble lives in the page, so it is only there in
+  browser tabs we can script. Move to another application, or to a `chrome://`
+  page or the Web Store, and there is no bubble on screen or in the recording
+  for that stretch. When a recording starts with no scriptable page at all, the
+  bubble goes back to being painted into the picture instead — always present,
+  but not visible to you, and moved with the ✥ map on the bar.
 - A bar appears at the bottom of the page with a timer, **Pause** and
   **Stop & save**. It follows you as you switch tabs.
 - <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> starts and stops without opening

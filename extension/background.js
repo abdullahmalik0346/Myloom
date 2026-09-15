@@ -11,7 +11,23 @@ import { loadSettings, saveSettings, api, uploadChunk } from './config.js';
 
 const OFFSCREEN_PATH = 'offscreen.html';
 
-let state = { status: 'idle', startedAt: 0, uid: null, tabId: null };
+let state = {
+  status: 'idle', startedAt: 0, uid: null, tabId: null,
+  // Every tab the bar and bubble have been put into, so they can follow you
+  // around and all be cleaned up at the end.
+  tabIds: new Set(),
+  // True when the camera is a real bubble on the page rather than something
+  // painted into the recording afterwards.
+  pageBubble: false
+};
+
+/** Back to nothing running, without dropping any of the fields. */
+function resetState() {
+  state = {
+    status: 'idle', startedAt: 0, uid: null, tabId: null,
+    tabIds: new Set(), pageBubble: false
+  };
+}
 
 /* --- Offscreen document --------------------------------------------------- */
 
@@ -98,23 +114,67 @@ async function pickBarTab() {
 }
 
 async function injectBar(tabId) {
-  if (!tabId) { return; }
+  if (!tabId) { return false; }
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['content-bar.js'] });
     await chrome.scripting.insertCSS({ target: { tabId }, files: ['content-bar.css'] });
+    if (state.pageBubble) {
+      await chrome.scripting.insertCSS({ target: { tabId }, files: ['content-bubble.css'] });
+      await chrome.scripting.executeScript({ target: { tabId }, files: ['content-bubble.js'] });
+    }
+    state.tabIds.add(tabId);
+    return true;
   } catch (e) {
     // Restricted pages (chrome://, the Web Store) cannot be scripted. The
     // badge and popup still work, so this is not fatal.
+    return false;
   }
 }
 
 function broadcastToBar(message) {
-  if (!state.tabId) { return; }
-  chrome.tabs.sendMessage(state.tabId, message).catch(() => {});
+  state.tabIds.forEach((tabId) => {
+    chrome.tabs.sendMessage(tabId, message).catch(() => {
+      // The tab has gone, or navigated away from our injection.
+      state.tabIds.delete(tabId);
+    });
+  });
 }
+
+/** Catch the bar and the bubble up with a tab they have just arrived in. */
+async function dressTab(tabId) {
+  if (state.status !== 'recording' && state.status !== 'paused') { return; }
+  const injected = await injectBar(tabId);
+  if (!injected) { return; }
+  const settings = await loadSettings();
+  const seconds = state.startedAt ? Math.floor((Date.now() - state.startedAt) / 1000) : 0;
+  chrome.tabs.sendMessage(tabId, { type: 'state', status: state.status }).catch(() => {});
+  chrome.tabs.sendMessage(tabId, { type: 'tick', seconds }).catch(() => {});
+  if (state.pageBubble) {
+    chrome.tabs.sendMessage(tabId, {
+      type: 'bubblePlace',
+      x: settings.prefs.bubbleX, y: settings.prefs.bubbleY,
+      size: settings.prefs.bubbleSize,
+      on: settings.prefs.cameraOn !== false
+    }).catch(() => {});
+  } else {
+    chrome.tabs.sendMessage(tabId, { type: 'bubble', corner: settings.prefs.bubbleCorner }).catch(() => {});
+    chrome.tabs.sendMessage(tabId, { type: 'camera', on: settings.prefs.cameraOn !== false }).catch(() => {});
+  }
+}
+
+// The bar and the bubble follow you from tab to tab: a recording does not stop
+// being yours because you went to look something up.
+chrome.tabs.onActivated.addListener(({ tabId }) => { dressTab(tabId); });
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+  if (change.status === 'complete' && tab.active) {
+    state.tabIds.delete(tabId);         // the old injection went with the page
+    dressTab(tabId);
+  }
+});
 
 async function removeBar() {
   broadcastToBar({ type: 'teardown' });
+  state.tabIds.clear();
 }
 
 /* --- Recording lifecycle --------------------------------------------------- */
@@ -169,23 +229,37 @@ async function startRecording(options) {
   }
 
   state.tabId = await pickBarTab();
+  state.tabIds = new Set();
+
+  // Where the camera bubble comes from. On a page we can script, it is a real
+  // bubble you can see and drag, and the capture picks it up like anything else
+  // on screen. With no such page — a chrome:// tab, say — there is nothing to
+  // put it on, so it goes back to being painted into the picture.
+  const prefs = { ...settings.prefs, ...(options || {}) };
+  const wantsBubble = prefs.mode !== 'camera' && prefs.camBubble !== false;
+  state.pageBubble = wantsBubble && !!state.tabId;
 
   await ensureOffscreen();
   let result;
   try {
     result = await askOffscreen({
       type: 'start',
-      options: { ...settings.prefs, ...(options || {}), siteUrl: settings.siteUrl, token: settings.token }
+      options: {
+        ...prefs,
+        pageBubble: state.pageBubble,
+        siteUrl: settings.siteUrl,
+        token: settings.token
+      }
     });
   } catch (error) {
     await closeOffscreen();
-    state = { status: 'idle', startedAt: 0, uid: null, tabId: null };
+    resetState();
     await reportFailure(error.message);
     throw error;
   }
   if (!result || !result.ok) {
     await closeOffscreen();
-    state = { status: 'idle', startedAt: 0, uid: null, tabId: null };
+    resetState();
     const message = (result && result.error) || 'Could not start recording.';
     // Closing the picker is a choice, not a fault worth shouting about.
     if (!/cancelled/i.test(message)) { await reportFailure(message); }
@@ -205,7 +279,14 @@ async function startRecording(options) {
   startTicking();
   await injectBar(state.tabId);
   broadcastToBar({ type: 'state', status: 'recording' });
-  if (result.bubble) {
+  if (state.pageBubble) {
+    broadcastToBar({
+      type: 'bubblePlace',
+      x: prefs.bubbleX, y: prefs.bubbleY, size: prefs.bubbleSize,
+      on: prefs.cameraOn !== false
+    });
+    broadcastToBar({ type: 'camera', on: prefs.cameraOn !== false });
+  } else if (result.bubble) {
     broadcastToBar({
       type: 'bubble', corner: result.bubble,
       x: settings.prefs.bubbleX, y: settings.prefs.bubbleY
@@ -230,7 +311,7 @@ async function stopRecording() {
   await closeOffscreen();
 
   const finished = state;
-  state = { status: 'idle', startedAt: 0, uid: null, tabId: null };
+  resetState();
 
   if (result && result.ok && result.shareUrl) {
     await clearLastError();
@@ -263,7 +344,7 @@ async function cancelRecording() {
   setBadge('');
   await removeBar();
   await closeOffscreen();
-  state = { status: 'idle', startedAt: 0, uid: null, tabId: null };
+  resetState();
   return { ok: true };
 }
 
@@ -305,15 +386,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       // or the echo would fight the pointer.
       const midDrag = message.final === false;
       if (!midDrag) { await saveSettings({ prefs }); }
-      if (state.status === 'recording' || state.status === 'paused') {
-        await askOffscreen({
-          type: 'setBubble', corner: message.corner, size: message.size, x: message.x, y: message.y
-        }, midDrag ? 1 : 12).catch(() => { /* the recording is ending; the saved value still stands */ });
-      }
-      if (!midDrag) {
+      const live = state.status === 'recording' || state.status === 'paused';
+
+      if (state.pageBubble) {
+        // The bubble is a real thing on the page; move that instead.
         broadcastToBar({
-          type: 'bubble', corner: prefs.bubbleCorner, x: prefs.bubbleX, y: prefs.bubbleY
+          type: 'bubblePlace', x: prefs.bubbleX, y: prefs.bubbleY, size: prefs.bubbleSize
         });
+      } else {
+        if (live) {
+          await askOffscreen({
+            type: 'setBubble', corner: message.corner, size: message.size, x: message.x, y: message.y
+          }, midDrag ? 1 : 12).catch(() => { /* the recording is ending; the saved value still stands */ });
+        }
+        if (!midDrag) {
+          broadcastToBar({
+            type: 'bubble', corner: prefs.bubbleCorner, x: prefs.bubbleX, y: prefs.bubbleY
+          });
+        }
       }
       return { ok: true, corner: prefs.bubbleCorner, size: prefs.bubbleSize };
     },
@@ -368,7 +458,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const settings = await loadSettings();
       const prefs = { ...settings.prefs, cameraOn: message.on !== false };
       await saveSettings({ prefs });
-      if (state.status === 'recording' || state.status === 'paused') {
+      if (state.pageBubble) {
+        broadcastToBar({ type: 'bubblePlace', on: prefs.cameraOn });
+      } else if (state.status === 'recording' || state.status === 'paused') {
         await askOffscreen({ type: 'setCamera', on: prefs.cameraOn }).catch(() => {});
       }
       broadcastToBar({ type: 'camera', on: prefs.cameraOn });
@@ -484,7 +576,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       setBadge('');
       await removeBar();
       await closeOffscreen();
-      state = { status: 'idle', startedAt: 0, uid: null, tabId: null };
+      resetState();
       await reportFailure(message.error || 'The recording stopped unexpectedly.');
       return { ok: true };
     },
