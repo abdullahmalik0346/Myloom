@@ -56,11 +56,18 @@ access** at the bottom of the popup.
   - **Camera bubble (screen + camera)** overlays your webcam in the corner, and
     works with either of the screen modes. There is no separate "screen +
     camera" mode: tick the box on **Screen** or **Tab**.
-- **Move the bubble** anywhere by dragging the dot on the little screen in the
-  popup, or drop it in a corner with the four buttons; size it S/M/L. All of it
-  works mid-recording. The recording bar on the page carries a corner button
-  that cycles through the corners, and a camera button that takes the bubble out
-  of the recording and puts it back — without ending the take.
+- **Move the bubble while you record.** The ✥ button on the recording bar opens
+  a small map of the picture: drag on it and the camera follows in real time, so
+  you can pull it off whatever you are about to show. It tidies itself away a
+  couple of seconds after you let go. The popup has the same map, plus the four
+  corners and S/M/L sizing, and a camera button that drops the bubble out of the
+  recording and brings it back without ending the take.
+
+  The bubble itself cannot be dragged on the page, and the reason is worth
+  knowing: it is painted into the recorded picture, while a web page can only
+  put things inside the browser window. For a screen recording those are not the
+  same place, so an on-page bubble would sit somewhere else entirely in the
+  video — and you would see two of them. The map avoids that by being a map.
 - A bar appears at the bottom of the page with a timer, **Pause** and
   **Stop & save**. It follows you as you switch tabs.
 - <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> starts and stops without opening

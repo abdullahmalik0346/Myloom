@@ -206,7 +206,10 @@ async function startRecording(options) {
   await injectBar(state.tabId);
   broadcastToBar({ type: 'state', status: 'recording' });
   if (result.bubble) {
-    broadcastToBar({ type: 'bubble', corner: result.bubble });
+    broadcastToBar({
+      type: 'bubble', corner: result.bubble,
+      x: settings.prefs.bubbleX, y: settings.prefs.bubbleY
+    });
     broadcastToBar({ type: 'camera', on: settings.prefs.cameraOn !== false });
   }
   return result;
@@ -296,13 +299,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         prefs.bubbleY = message.y;
       }
       if (message.size) { prefs.bubbleSize = message.size; }
-      await saveSettings({ prefs });
+
+      // A drag sends a stream of these. Move the bubble on every one, but only
+      // write to storage — and only tell the bar — when the drag has finished,
+      // or the echo would fight the pointer.
+      const midDrag = message.final === false;
+      if (!midDrag) { await saveSettings({ prefs }); }
       if (state.status === 'recording' || state.status === 'paused') {
         await askOffscreen({
           type: 'setBubble', corner: message.corner, size: message.size, x: message.x, y: message.y
-        }).catch(() => { /* the recording is ending; the saved value still stands */ });
+        }, midDrag ? 1 : 12).catch(() => { /* the recording is ending; the saved value still stands */ });
       }
-      broadcastToBar({ type: 'bubble', corner: prefs.bubbleCorner });
+      if (!midDrag) {
+        broadcastToBar({
+          type: 'bubble', corner: prefs.bubbleCorner, x: prefs.bubbleX, y: prefs.bubbleY
+        });
+      }
       return { ok: true, corner: prefs.bubbleCorner, size: prefs.bubbleSize };
     },
     /**
