@@ -20,7 +20,7 @@ $boot = [
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= Util::e((string)$video['title']) ?></title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="<?= Util::e(Util::url('assets/css/app.css?v=' . MYLOOM)) ?>">
+<link rel="stylesheet" href="<?= Util::e(Util::asset('assets/css/app.css')) ?>">
 <style>
   :root{--accent: <?= Util::e($accent) ?>;}
   html,body{margin:0;height:100%;background:#000;overflow:hidden}
@@ -30,10 +30,10 @@ $boot = [
 <body class="embed-body">
 <script>window.MYLOOM = <?= json_encode($boot, JSON_UNESCAPED_SLASHES) ?>;</script>
 <div id="watch-root" class="embed-root"></div>
-<script src="<?= Util::e(Util::url('assets/js/core.js?v=' . MYLOOM)) ?>"></script>
-<script src="<?= Util::e(Util::url('assets/js/player.js?v=' . MYLOOM)) ?>"></script>
-<script src="<?= Util::e(Util::url('assets/js/overlays.js?v=' . MYLOOM)) ?>"></script>
-<script src="<?= Util::e(Util::url('assets/js/export.js?v=' . MYLOOM)) ?>"></script>
-<script src="<?= Util::e(Util::url('assets/js/watch.js?v=' . MYLOOM)) ?>"></script>
+<script src="<?= Util::e(Util::asset('assets/js/core.js')) ?>"></script>
+<script src="<?= Util::e(Util::asset('assets/js/player.js')) ?>"></script>
+<script src="<?= Util::e(Util::asset('assets/js/overlays.js')) ?>"></script>
+<script src="<?= Util::e(Util::asset('assets/js/export.js')) ?>"></script>
+<script src="<?= Util::e(Util::asset('assets/js/watch.js')) ?>"></script>
 </body>
 </html>

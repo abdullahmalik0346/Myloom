@@ -65,6 +65,21 @@ final class Util
         return Config::get('app_url') . '/' . ltrim($path, '/');
     }
 
+    /**
+     * A URL for a stylesheet or script, stamped with the file's own timestamp.
+     *
+     * The version used to be a constant, which meant an upgraded site kept
+     * serving the old assets/js/watch.js from the browser cache under an
+     * identical ?v=1.0.0 — the new code was on the server and nobody ever ran
+     * it. Stamping each file with its own mtime makes an upload take effect by
+     * itself, which is the only version anyone can forget to bump.
+     */
+    public static function asset(string $path): string
+    {
+        $stamp = @filemtime(PUBLIC_DIR . '/' . ltrim($path, '/'));
+        return self::url($path) . '?v=' . ($stamp ?: MYLOOM);
+    }
+
     public static function clientIp(): string
     {
         foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $key) {

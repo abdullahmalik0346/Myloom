@@ -22,7 +22,7 @@ $boot = [
 <title><?= Util::e($siteName) ?></title>
 <meta name="description" content="Record your screen, share a link, see who watched.">
 <link rel="icon" href="<?= Util::e(Util::url('assets/img/favicon.svg')) ?>" type="image/svg+xml">
-<link rel="stylesheet" href="<?= Util::e(Util::url('assets/css/app.css?v=' . MYLOOM)) ?>">
+<link rel="stylesheet" href="<?= Util::e(Util::asset('assets/css/app.css')) ?>">
 </head>
 <body class="app-body">
 <script>window.MYLOOM = <?= json_encode($boot, JSON_UNESCAPED_SLASHES) ?>;</script>
@@ -41,7 +41,7 @@ $boot = [
     'core', 'player', 'overlays', 'export', 'audio', 'recorder', 'comments', 'editor', 'cut',
     'views', 'record', 'shot', 'video', 'settings', 'app'
 ] as $script): ?>
-<script src="<?= Util::e(Util::url('assets/js/' . $script . '.js?v=' . MYLOOM)) ?>"></script>
+<script src="<?= Util::e(Util::asset('assets/js/' . $script . '.js')) ?>"></script>
 <?php endforeach; ?>
 </body>
 </html>

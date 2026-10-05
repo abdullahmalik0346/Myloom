@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Video not found — <?= Util::e($siteName) ?></title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="<?= Util::e(Util::url('assets/css/app.css?v=' . MYLOOM)) ?>">
+<link rel="stylesheet" href="<?= Util::e(Util::asset('assets/css/app.css')) ?>">
 </head>
 <body class="watch-body">
 <main class="empty-state tall">

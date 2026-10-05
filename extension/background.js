@@ -431,6 +431,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       const blob = await (await fetch(dataUrl)).blob();
+      const shape = await measure(blob);
       const created = await api(settings.siteUrl, settings.token, 'videos/create', {
         kind: 'image',
         mime: 'image/png',
@@ -441,8 +442,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await api(settings.siteUrl, settings.token, 'upload/finish', {
         key: created.upload_key,
         duration: 0,
-        width: 0,
-        height: 0
+        width: shape.width,
+        height: shape.height,
+        thumbnail_data: shape.thumbnail
       });
 
       // Straight into the editor, which is where a screenshot usually needs to go.
@@ -592,6 +594,51 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;   // keep the channel open for the async reply
 });
+
+/**
+ * The size of a captured image, and a small copy of it for the library grid.
+ *
+ * Without these a screenshot is stored as 0x0 with no thumbnail, which leaves
+ * a blank tile in the library and a share link that unfurls with no picture at
+ * all — the page has nothing to offer a preview scraper.
+ */
+async function measure(blob) {
+  const empty = { width: 0, height: 0, thumbnail: '' };
+  if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
+    return empty;
+  }
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(blob);
+  } catch (error) {
+    return empty;
+  }
+  const out = { width: bitmap.width, height: bitmap.height, thumbnail: '' };
+  try {
+    const scale = Math.min(1, 640 / bitmap.width);
+    const canvas = new OffscreenCanvas(
+      Math.max(1, Math.round(bitmap.width * scale)),
+      Math.max(1, Math.round(bitmap.height * scale))
+    );
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const small = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.72 });
+    out.thumbnail = 'data:image/jpeg;base64,' + base64(await small.arrayBuffer());
+  } catch (error) {
+    // A missing thumbnail is a blank tile, not a lost screenshot.
+  }
+  bitmap.close();
+  return out;
+}
+
+/** btoa needs a binary string, and a spread of 100k bytes blows the stack. */
+function base64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  }
+  return btoa(binary);
+}
 
 /** Collect everything worth knowing when a recording will not start. */
 async function diagnose() {

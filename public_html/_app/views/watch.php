@@ -8,14 +8,26 @@
 /** @var string|null $shareToken */
 $siteName  = (string)Config::setting('site_name', 'MyLoom');
 $accent    = preg_match('/^#[0-9a-fA-F]{6}$/', (string)$video['ws_accent']) ? $video['ws_accent'] : '#625df5';
+$isImage   = ($video['kind'] ?? 'video') === 'image';
 $pageTitle = (string)$video['title'];
 $desc      = trim((string)($video['summary'] ?: $video['description'] ?: ''));
 if ($desc === '') {
-    $desc = 'A ' . Util::duration((float)$video['duration']) . ' video from ' . $video['owner_name'] . '.';
+    $desc = $isImage
+        ? 'A screenshot from ' . $video['owner_name'] . '.'
+        : 'A ' . Util::duration((float)$video['duration']) . ' video from ' . $video['owner_name'] . '.';
 }
 $desc = mb_substr(strip_tags($desc), 0, 190);
 $canonical = $shareToken ? Util::url('s/' . $shareToken) : Util::url('v/' . $video['uid']);
-$poster    = !empty($video['thumbnail']) ? Util::url('file.php?t=' . rawurlencode((string)$video['uid'])) : '';
+
+// A screenshot is its own best preview, so it does not need a thumbnail to
+// unfurl — which is just as well, because one made by the extension has none.
+$mediaQuery = 'file.php?v=' . rawurlencode((string)$video['uid']);
+if ($shareToken) {
+    $mediaQuery .= '&token=' . rawurlencode((string)$shareToken);
+}
+$poster = !empty($video['thumbnail'])
+    ? Util::url('file.php?t=' . rawurlencode((string)$video['uid']))
+    : ($isImage ? Util::url($mediaQuery) : '');
 $indexable = $video['visibility'] === 'public' && empty($video['password_hash']);
 
 $boot = [
@@ -40,7 +52,7 @@ $boot = [
 <meta name="robots" content="noindex, nofollow">
 <?php endif; ?>
 <link rel="canonical" href="<?= Util::e($canonical) ?>">
-<meta property="og:type" content="video.other">
+<meta property="og:type" content="<?= $isImage ? 'website' : 'video.other' ?>">
 <meta property="og:site_name" content="<?= Util::e($video['ws_name'] ?: $siteName) ?>">
 <meta property="og:title" content="<?= Util::e($pageTitle) ?>">
 <meta property="og:description" content="<?= Util::e($desc) ?>">
@@ -58,7 +70,7 @@ $boot = [
 <?php endif; ?>
 <meta name="theme-color" content="<?= Util::e($accent) ?>">
 <link rel="icon" href="<?= Util::e(Util::url('assets/img/favicon.svg')) ?>" type="image/svg+xml">
-<link rel="stylesheet" href="<?= Util::e(Util::url('assets/css/app.css?v=' . MYLOOM)) ?>">
+<link rel="stylesheet" href="<?= Util::e(Util::asset('assets/css/app.css')) ?>">
 <style>:root{--accent: <?= Util::e($accent) ?>;}</style>
 </head>
 <body class="watch-body">
@@ -78,7 +90,7 @@ $boot = [
 
 <main id="watch-root" class="watch-root">
   <noscript>
-    <p class="pad">This player needs JavaScript. <a href="<?= Util::e(Util::url('file.php?v=' . rawurlencode((string)$video['uid']) . '&dl=1')) ?>">Download the video</a> instead.</p>
+    <p class="pad">This page needs JavaScript. <a href="<?= Util::e(Util::url('file.php?v=' . rawurlencode((string)$video['uid']) . '&dl=1')) ?>"><?= $isImage ? 'Download the screenshot' : 'Download the video' ?></a> instead.</p>
   </noscript>
   <div class="watch-skeleton"><div class="sk-player"></div><div class="sk-line"></div><div class="sk-line short"></div></div>
 </main>
@@ -87,7 +99,7 @@ $boot = [
 <div id="modal-root"></div>
 
 <?php foreach (['core', 'player', 'overlays', 'export', 'comments', 'watch'] as $script): ?>
-<script src="<?= Util::e(Util::url('assets/js/' . $script . '.js?v=' . MYLOOM)) ?>"></script>
+<script src="<?= Util::e(Util::asset('assets/js/' . $script . '.js')) ?>"></script>
 <?php endforeach; ?>
 </body>
 </html>
