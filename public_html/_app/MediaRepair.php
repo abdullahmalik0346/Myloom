@@ -62,10 +62,10 @@ final class MediaRepair
      */
     public static function video(int $videoId): array
     {
-        $video = Db::one(
-            'SELECT id, uid, workspace_id, file_path, mime, size_bytes, kind FROM videos WHERE id = ?',
-            [$videoId]
-        );
+        // SELECT *, not a column list: `kind` only exists once the screenshots
+        // migration has run, and a site part-way through an update may not have
+        // it yet. Naming it made this fail with "A database error occurred".
+        $video = Db::one('SELECT * FROM videos WHERE id = ?', [$videoId]);
         if (!$video || ($video['kind'] ?? 'video') === 'image' || !str_contains((string)$video['mime'], 'mp4')) {
             return ['status' => 'skipped', 'reason' => 'not an MP4 recording'];
         }
