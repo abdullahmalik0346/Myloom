@@ -130,6 +130,10 @@ final class UploadController
                 [$size, (int)$video['workspace_id']]);
         });
 
+        // Recorded MP4 arrives fragmented and unindexed, which makes it slow to
+        // start; fix that once this response has gone (see MediaRepair).
+        MediaRepair::afterResponse((int)$video['id']);
+
         Http::ok([
             'uid'       => $video['uid'],
             'share_url' => Util::url('v/' . $video['uid']),
@@ -349,6 +353,9 @@ final class UploadController
                 [$oldSize, $size, (int)$video['workspace_id']]
             );
         });
+
+        // A replacement is MediaRecorder output too: same repair, same timing.
+        MediaRepair::afterResponse((int)$video['id']);
 
         Http::ok([
             'uid'        => $video['uid'],

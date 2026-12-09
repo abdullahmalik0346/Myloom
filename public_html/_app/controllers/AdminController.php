@@ -37,6 +37,19 @@ final class AdminController
         Http::ok(['users' => $rows]);
     }
 
+    /**
+     * POST /api/admin/repair-media — make older recordings start straight away.
+     * Works for about 20 seconds a call and says where to carry on from, so it
+     * stays inside a shared host's request limits however many there are.
+     */
+    public static function repairMedia(): void
+    {
+        Auth::requireAdmin();
+        @set_time_limit(0);
+        @ignore_user_abort(true);
+        Http::ok(MediaRepair::batch(max(0, Http::int('after_id')), 20.0));
+    }
+
     public static function settings(): void
     {
         Auth::requireAdmin();

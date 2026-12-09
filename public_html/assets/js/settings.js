@@ -684,11 +684,55 @@
               }
             }, 'Save settings')
           ]),
+          repairSection(),
           el('div.section', {}, [el('h3', {}, 'Users'), usersTable()])
         ]));
       }).catch(function (error) {
         clear(body).appendChild(el('p', { text: error.message }));
       });
+
+      /**
+       * Recordings made before the fast-start repair existed are still in the
+       * slow, unindexed layout. New ones are fixed as they finish uploading;
+       * this fixes the old ones, a batch per request until none are left.
+       */
+      function repairSection() {
+        var status = el('p.hint');
+        var button = el('button.btn', {
+          type: 'button',
+          onclick: function () {
+            button.disabled = true;
+            var totals = { repaired: 0, skipped: 0, failed: 0 };
+            var step = function (afterId) {
+              ML.post('admin/repair-media', { after_id: afterId }).then(function (r) {
+                ['repaired', 'skipped', 'failed'].forEach(function (k) { totals[k] += r[k] || 0; });
+                status.textContent = 'Sped up ' + totals.repaired + ' · already fine ' + totals.skipped
+                  + (totals.failed ? ' · could not fix ' + totals.failed : '')
+                  + (r.remaining ? ' · ' + r.remaining + ' to go…' : ' · done.');
+                if (r.remaining > 0) {
+                  step(r.after_id);
+                } else {
+                  button.disabled = false;
+                  ML.toast('Older recordings checked', 'success');
+                }
+              }).catch(function (error) {
+                button.disabled = false;
+                ML.toastError(error);
+              });
+            };
+            status.textContent = 'Working…';
+            step(0);
+          }
+        }, 'Speed up older recordings');
+        return el('div.section', {}, [
+          el('h3', {}, 'Playback start-up'),
+          el('p.hint', {}, 'Recordings from Chrome are saved without an index, so a browser has to read through '
+            + 'the whole file before it can start playing. New recordings are fixed automatically when they '
+            + 'finish uploading. This fixes the ones made before that — safe to run more than once.'),
+          button,
+          status
+        ]);
+      }
 
       function usersTable() {
         var wrap = el('div');

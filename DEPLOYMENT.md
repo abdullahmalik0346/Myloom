@@ -217,6 +217,18 @@ and Safari on machines with H.264 record MP4 automatically, but a recording
 made in Firefox will be WebM and iOS will not play it. Record in Chrome, Edge
 or Safari when your audience is on Apple devices.
 
+**Videos take a long time to start, or keep pausing to load** — usually not
+the host. Chrome records MP4 in fragments with no index, so a browser has to
+read through the whole file before it can show the first frame: measured on a
+2½-minute recording, 44 separate requests and about 40 seconds. Since this
+version, MyLoom rewrites each recording into a normal fast-start MP4 the moment
+its upload finishes — the audio and video are copied, not re-encoded, so
+nothing changes on screen and no ffmpeg is needed. Recordings made before you
+updated are still in the slow layout: as a site admin, go to **Settings →
+Instance admin → Playback start-up** and press **Speed up older recordings**.
+It works in batches, is safe to run more than once, and logs anything it
+cannot fix to `_storage/logs/php-error.log`.
+
 **Uploads fail at exactly the same size every time** — a proxy or
 mod_security rule is capping request bodies. Lower the chunk size: in
 `assets/js/record.js`, pass `chunkMs: 1500` to `ML.Recorder({...})`.
